@@ -1,0 +1,118 @@
+[
+  {
+    "term": "ECP",
+    "definition": "Enterprise Cloud Platform — the SAP Learning platform project. Covers learning management, content delivery, and certification workflows."
+  },
+  {
+    "term": "CDC",
+    "definition": "Content Delivery Channel — the pipeline for delivering learning content to partner systems and external consumers. The cdc-api-testing GitHub repo contains Bruno test suites that validate CDC API endpoints."
+  },
+  {
+    "term": "LES",
+    "definition": "Learning Entitlement Service — manages user entitlements and access rights to learning content and courses. API tests involving user access or permissions often touch LES logic."
+  },
+  {
+    "term": "APIM",
+    "definition": "API Management — the gateway layer that exposes ECP APIs to external consumers with authentication, rate limiting, and monitoring. Auth-related test failures may originate here rather than in the service under test."
+  },
+  {
+    "term": "KATie",
+    "definition": "Knowledge And Training intelligent Engine — the practice system ordering and provisioning component."
+  },
+  {
+    "term": "LSC",
+    "definition": "Learning Solution Cloud — the cloud deployment layer for learning solutions, runs on Cloud Foundry on SAP BTP."
+  },
+  {
+    "term": "Builder",
+    "definition": "The authoring tool for creating and editing learning content, roles, and certification paths."
+  },
+  {
+    "term": "SAP BTP",
+    "definition": "SAP Business Technology Platform — the cloud infrastructure on which ECP services are deployed. Stories involving deployment, environment config, or infrastructure changes are BTP-scoped."
+  },
+  {
+    "term": "Cloud Foundry",
+    "definition": "The container orchestration runtime used by ECP on SAP BTP. cflinuxfs4 and cflinuxfs5 are the container root filesystem stacks. ECP is migrating from cflinuxfs4 (deprecated) to cflinuxfs5; migration stories require full regression testing of all affected service endpoints."
+  },
+  {
+    "term": "ILT",
+    "definition": "Instructor-Led Training — a learning format delivered by an instructor in a physical or virtual classroom. Learning Classes in ECP represent scheduled ILT sessions. Most CDC API operations (book, cancel, adjust seats, register) relate to ILT management."
+  },
+  {
+    "term": "Learning Class",
+    "definition": "A scheduled instance of a learning item with a defined start date, end date, location, instructor, and seat capacity. The primary resource managed by the CDC API test suites. Business rules (cancellation cut-off, seat-reduction cut-off) are enforced relative to the class start date."
+  },
+  {
+    "term": "Booking",
+    "definition": "The act of reserving a seat in a Learning Class for one or more participants. Managed via the bookLearningClass / confirmBooking CDC API endpoint. New bookings are rejected after the class end date has passed."
+  },
+  {
+    "term": "Enrollment / Registration",
+    "definition": "Formally adding a participant to a Learning Class via the registerUsersForClass endpoint. Distinct from booking in that it involves system-side provisioning of access. Registrations are blocked once the class has ended."
+  },
+  {
+    "term": "Cancellation cut-off window",
+    "definition": "A time-based business rule that blocks cancelling a Learning Class within a defined number of days before its start date. Test suites (cancelLearningClassRequest, removeUsersFromClass) must schedule test classes far enough in the future to avoid hitting this restriction. The cut-off threshold should be documented in the PR when implementing dynamic date logic."
+  },
+  {
+    "term": "Seat reduction cut-off",
+    "definition": "A time-based business rule that prevents reducing a Learning Class's seat count within a defined number of days before its start date. The adjustLearningClassSeats suite must schedule test classes beyond this window. Attempting a reduction inside the cut-off should return a business error — a valid negative test case."
+  },
+  {
+    "term": "Participant",
+    "definition": "A user enrolled in a Learning Class. The removeUsersFromClass and registerUsersForClass CDC API endpoints manage participants. Participant-count changes are constrained by seat capacity and the seat-reduction cut-off."
+  },
+  {
+    "term": "atp.system-request-service",
+    "definition": "The ECP microservice responsible for processing Learning Class requests: book, cancel, update, adjust seats, register participants, and get class details. The primary service under test in the CDC API test suites in the cdc-api-testing repo."
+  },
+  {
+    "term": "Bruno",
+    "definition": "Open-source, file-based REST API testing tool (similar to Postman but stored as YAML/bru files in Git). The cdc-api-testing repo uses Bruno for all CDC API test suites. Pre-request and test scripts are written in JavaScript."
+  },
+  {
+    "term": "Pre-request script",
+    "definition": "A JavaScript block in a Bruno test file that executes before the HTTP request is sent. Used in CDC API suites to compute dynamic dates (e.g. new Date() arithmetic with offsets) and store them as Bruno variables via bru.setVar()."
+  },
+  {
+    "term": "bru.setVar()",
+    "definition": "Bruno scripting API that sets a named variable in the current test environment. Used in pre-request scripts to pass computed values (e.g. classStartDate) into request bodies via {{variableName}} syntax. Missing or incorrectly named variables silently send undefined values — a common test authoring bug."
+  },
+  {
+    "term": "Dynamic date pattern",
+    "definition": "A test authoring practice where class start/end dates are computed relative to the current run date using JavaScript Date() arithmetic (e.g. today + 30 days, today + 60 days) rather than hard-coded calendar values. Prevents time-bomb failures as fixed dates age into the past. All in-scope CDC API suites should follow this pattern."
+  },
+  {
+    "term": "classStartDate / classEndDate",
+    "definition": "Bruno environment variables holding the computed start and end timestamps for a test Learning Class. Set in pre-request scripts; referenced in request bodies as {{classStartDate}} and {{classEndDate}}. The offset from today must exceed both the cancellation and seat-reduction cut-off windows."
+  },
+  {
+    "term": "Mock server",
+    "definition": "A local Node.js service (mock-server/mock-service.js in the cdc-api-testing repo) that simulates CDC API responses for CI testing. Allows the full test suite to run without a live environment. Date-based business rules are also enforced by the mock, so dynamic date logic must work correctly against it."
+  },
+  {
+    "term": "CDC API test suite",
+    "definition": "A collection of Bruno test files in the cdc-api-testing GitHub repo under the tests/ directory, each covering one CDC API operation: cancelLearningClassRequest, adjustLearningClassSeats, removeUsersFromClass, bookLearningClass, updateLearningClassRequest, registerUsersForClass, createLearningClassRequest, getLearningClassRequest."
+  },
+  {
+    "term": "GitHub Actions CI",
+    "definition": "The CI/CD pipeline that runs CDC API test suites automatically — on a daily schedule (02:00 UTC) and on demand via workflow_dispatch. Defined in .github/workflows/run-tests.yml. Test results are published as JUnit XML (results.xml) and as an HTML report artifact."
+  },
+  {
+    "term": "JUnit XML",
+    "definition": "The test result format (results.xml) output by Bruno CI runs. Parsed by GitHub Actions to report per-test pass/fail. A test failure shows as a <failure> element; a configuration or runtime error shows as <error>. Both indicate a broken suite."
+  },
+  {
+    "term": "LMS",
+    "definition": "Learning Management System — the broader platform encompassing ECP's learning administration: content assignment, completion tracking, compliance reporting, and certification management. The CDC API is the external-facing layer of the LMS."
+  },
+  {
+    "term": "Entitlement",
+    "definition": "A right granted to a user or group to access specific learning content or take specific courses, managed by LES. API tests that involve user access, role-based content visibility, or partner access often have an entitlement dependency."
+  },
+  {
+    "term": "createLearningClassRequest",
+    "definition": "CDC API suite that deliberately uses past or out-of-range dates to prove the system rejects invalid class creation requests. This suite is intentionally excluded from dynamic date updates — its fixed dates are part of the test design and must remain unchanged."
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "category": "API Endpoint",
+    "pattern": "For every new or modified API endpoint, test: (1) Happy path with valid request, (2) Authentication — missing/invalid token returns 401, (3) Authorization — insufficient permissions returns 403, (4) Input validation — malformed request returns 400, (5) Not found — invalid resource ID returns 404, (6) Rate limiting — verify rate limit headers and 429 response, (7) Response schema matches API contract."
+  },
+  {
+    "category": "CRUD Operations",
+    "pattern": "For CRUD features, test: (1) Create — verify resource is created with correct fields, (2) Read — verify resource is returned with all fields, (3) Update — verify only specified fields change, (4) Delete — verify resource is removed and subsequent reads return 404, (5) Duplicate — verify creating a duplicate returns appropriate error, (6) Concurrent — verify optimistic locking or last-write-wins behavior."
+  },
+  {
+    "category": "Integration",
+    "pattern": "For service integrations, test: (1) Happy path end-to-end, (2) Downstream service unavailable — verify graceful degradation or error message, (3) Downstream service returns error — verify error propagation, (4) Timeout — verify request times out gracefully, (5) Data consistency — verify data matches across both systems."
+  },
+  {
+    "category": "UI/UX",
+    "pattern": "For UI changes, test: (1) Visual rendering matches design spec, (2) Responsive layout on desktop/tablet/mobile, (3) Accessibility — keyboard navigation, screen reader compatibility, (4) Loading states and error states, (5) Browser compatibility if specified."
+  },
+  {
+    "category": "Configuration/Feature Flag",
+    "pattern": "For configuration changes, test: (1) Feature enabled — verify expected behavior, (2) Feature disabled — verify fallback behavior, (3) Invalid configuration — verify validation error, (4) Configuration change takes effect without restart (if applicable)."
+  },
+  {
+    "category": "Security",
+    "pattern": "For security-related changes, test: (1) Authentication required — unauthenticated access blocked, (2) Authorization — role-based access enforced, (3) Input sanitization — XSS/injection attempts blocked, (4) Sensitive data not exposed in logs or responses, (5) Session handling — timeout, invalidation."
+  }
+]
