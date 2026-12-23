@@ -1,0 +1,18 @@
+# Secrets — never commit
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Generated vector DB — rebuild with: python scripts/seed_memory.py
+chromadb_store/
+
+# macOS
+.DS_Store

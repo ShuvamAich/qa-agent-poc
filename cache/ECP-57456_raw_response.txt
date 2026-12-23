@@ -1,0 +1,164 @@
+```json
+{
+  "test_cases": [
+    {
+      "title": "Verify cancelLearningClassRequest suite uses dynamic dates and passes on execution day",
+      "objective": "Validate that the cancelLearningClassRequest Bruno test suite computes classStartDate and classEndDate relative to the current run date (no fixed literals) and that all tests within the suite pass cleanly",
+      "preconditions": [
+        "Access to the atp.system-request-service repository and the tests/ directory",
+        "Bruno CLI is installed and configured with the 'dev' environment",
+        "The cancelLearningClassRequest YAML test file is open and the change has been applied",
+        "A valid accessToken and BaseUrl are available in the Bruno dev environment"
+      ],
+      "steps": [
+        "Step 1: Open the cancelLearningClassRequest YAML file in the tests/ directory (e.g. tests/LearningClass/cancelLearningClassRequest.yml or equivalent path).",
+        "Step 2: Locate the pre-request script block (type: pre-request) and confirm it contains JavaScript that computes a start date as today + N days (N ≥ 30) and an end date as today + M days (M ≥ 60), using new Date() and setDate(), and stores them via bru.setVar('classStartDate', ...) and bru.setVar('classEndDate', ...).",
+        "Step 3: Search the entire file (setup, http body, test assertions, teardown) for any string matching a fixed calendar date pattern such as '20\\d\\d-\\d\\d-\\d\\d' (e.g. '2025-03-15'). Confirm zero matches for future dates.",
+        "Step 4: From the terminal, navigate to the tests/ directory and run: bru run --env dev <path-to-cancelLearningClassRequest.yml>",
+        "Step 5: Observe the CLI output for pass/fail status of each test within the suite.",
+        "Step 6: Note the computed classStartDate and classEndDate values printed or used in the request (enable verbose logging if needed) and verify they equal today + 30 days and today + 60 days respectively (or the configured offsets)."
+      ],
+      "expected_result": "1) The pre-request script contains dynamic date computation using new Date() — no fixed future date literals exist anywhere in the file. 2) bru run exits with code 0 (all tests pass). 3) The classStartDate value in the outgoing request equals the current date plus the configured offset (≥ 30 days). 4) The classEndDate value equals the current date plus the configured offset (≥ 60 days). Validates AC1, AC2, AC3, AC5.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify adjustLearningClassSeats (seat-reduction) suite uses dynamic dates and passes on execution day",
+      "objective": "Validate that the adjustLearningClassSeats Bruno test suite computes relative dates at runtime, that no fixed future date literals remain, and that the seat-reduction scenario passes cleanly",
+      "preconditions": [
+        "Access to the atp.system-request-service repository and the tests/ directory",
+        "Bruno CLI is installed and configured with the 'dev' environment",
+        "The adjustLearningClassSeats YAML test file has been updated with dynamic date logic",
+        "A valid accessToken and BaseUrl are available"
+      ],
+      "steps": [
+        "Step 1: Open the adjustLearningClassSeats YAML file.",
+        "Step 2: Locate the pre-request script block and confirm dynamic date computation is present: today + N (≥ 30) for start, today + M (≥ 60) for end, stored via bru.setVar().",
+        "Step 3: Search the entire file for fixed future calendar date literals (pattern '20\\d\\d-\\d\\d-\\d\\d'). Confirm none are present.",
+        "Step 4: Confirm the http body references {{classStartDate}} and {{classEndDate}} (or equivalent variable names) rather than hard-coded strings.",
+        "Step 5: Run: bru run --env dev <path-to-adjustLearningClassSeats.yml>",
+        "Step 6: Observe CLI output and confirm all tests in the suite pass, including the seat-reduction assertion."
+      ],
+      "expected_result": "1) Pre-request script uses new Date() with relative offsets. 2) No fixed future date strings exist in the file. 3) bru run exits with code 0. 4) The seat-reduction test assertion passes, confirming the computed future date places the class within the permitted seat-adjustment window. Validates AC1, AC2, AC3, AC5.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify removeUsersFromClass suite uses dynamic dates in both test body and cleanup/teardown step",
+      "objective": "Validate that the removeUsersFromClass suite computes relative dates dynamically, that the teardown class-cancellation step uses the same computed dates, and that the full suite (including cleanup) passes cleanly",
+      "preconditions": [
+        "Access to the atp.system-request-service repository",
+        "Bruno CLI installed and configured with the 'dev' environment",
+        "The removeUsersFromClass YAML file has been updated",
+        "A valid accessToken and BaseUrl are available"
+      ],
+      "steps": [
+        "Step 1: Open the removeUsersFromClass YAML file.",
+        "Step 2: Locate the pre-request script and confirm dynamic date computation (today + ≥ 30 / today + ≥ 60) is present and variables are set via bru.setVar().",
+        "Step 3: Identify the teardown/cleanup step that cancels the class. Confirm it references the same {{classStartDate}} / {{classEndDate}} variables (or equivalent) rather than any fixed date literals.",
+        "Step 4: Search the entire file (all blocks including teardown) for fixed future calendar date literals. Confirm zero matches.",
+        "Step 5: Run: bru run --env dev <path-to-removeUsersFromClass.yml>",
+        "Step 6: Observe CLI output and confirm all steps pass, including the final cleanup/cancellation step.",
+        "Step 7: Confirm the cancellation request in the teardown uses the dynamically computed start/end date values (check request log or verbose output)."
+      ],
+      "expected_result": "1) Dynamic date computation is present in the pre-request script. 2) The teardown cancel step references the same bru.setVar() variables, not fixed literals. 3) No fixed future date strings exist anywhere in the file. 4) bru run exits with code 0, including the cleanup step. Validates AC1, AC2, AC3, AC5, AC6.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify bookLearningClass, updateLearningClassRequest, and registerUsersForClass suites each use dynamic dates",
+      "objective": "Validate that the three remaining mandatory in-scope suites (bookLearningClass, updateLearningClassRequest, registerUsersForClass) all compute relative dates at runtime, contain no fixed future date literals, and pass cleanly",
+      "preconditions": [
+        "Access to the atp.system-request-service repository",
+        "Bruno CLI installed and configured with the 'dev' environment",
+        "All three YAML files have been updated",
+        "A valid accessToken and BaseUrl are available"
+      ],
+      "steps": [
+        "Step 1: Open bookLearningClass.yml. Confirm pre-request script contains dynamic date logic (new Date(), setDate(), bru.setVar()). Search for fixed future date literals — confirm none found.",
+        "Step 2: Open updateLearningClassRequest.yml. Repeat the same checks: dynamic pre-request script present, no fixed future date literals.",
+        "Step 3: Open registerUsersForClass.yml. Repeat the same checks.",
+        "Step 4: Run each suite individually: bru run --env dev <path-to-bookLearningClass.yml>",
+        "Step 5: Run: bru run --env dev <path-to-updateLearningClassRequest.yml>",
+        "Step 6: Run: bru run --env dev <path-to-registerUsersForClass.yml>",
+        "Step 7: For each run, observe CLI output and confirm exit code 0 and all tests passing."
+      ],
+      "expected_result": "All three suites: 1) contain a pre-request script with dynamic date computation using relative offsets (≥ +30 / ≥ +60 days). 2) contain no fixed future calendar date literals. 3) bru run exits with code 0 for each suite. Validates AC1, AC2, AC3, AC5 for the remaining three mandatory suites.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify createLearningClassRequest suite retains fixed past/invalid dates and continues to pass",
+      "objective": "Validate that the out-of-scope createLearningClassRequest suite has NOT been modified — its fixed past dates and out-of-range date literals remain unchanged and its rejection-scenario tests still pass",
+      "preconditions": [
+        "Access to the atp.system-request-service repository",
+        "Bruno CLI installed and configured with the 'dev' environment",
+        "The createLearningClassRequest YAML file is available (should be unmodified)",
+        "A valid accessToken and BaseUrl are available"
+      ],
+      "steps": [
+        "Step 1: Open the createLearningClassRequest YAML file.",
+        "Step 2: Search the file for fixed past calendar date literals (e.g. dates before today). Confirm they are still present and unchanged.",
+        "Step 3: Search the file for out-of-range or invalid date values used to trigger rejection. Confirm they are still present.",
+        "Step 4: Confirm the file does NOT contain any new Date() / setDate() / bru.setVar() dynamic date computation that was not there before the story changes.",
+        "Step 5: Run: bru run --env dev <path-to-createLearningClassRequest.yml>",
+        "Step 6: Observe CLI output and confirm all tests pass (i.e. the system correctly rejects the invalid/past-date requests as expected by the test assertions).",
+        "Step 7: Compare the file content against the pre-change version in source control (git diff) and confirm no lines were added, removed, or modified."
+      ],
+      "expected_result": "1) Fixed past and invalid date literals are still present in the file, unchanged. 2) No dynamic date computation code has been introduced. 3) bru run exits with code 0 — all rejection-scenario assertions pass. 4) git diff shows zero changes to this file. Validates AC4.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify no fixed future calendar date literals remain in any in-scope suite after the change",
+      "objective": "Perform a systematic static-analysis check across all six mandatory in-scope suite files to confirm that no hard-coded future date strings (e.g. '2025-03-15') remain in any block (setup, http body, test assertions, teardown)",
+      "preconditions": [
+        "Access to the atp.system-request-service repository with the changes applied",
+        "A terminal with grep or equivalent text-search tooling available",
+        "The six in-scope YAML files are identified and their paths are known"
+      ],
+      "steps": [
+        "Step 1: From the repository root, run a recursive grep for date-like patterns in the in-scope suite files: grep -rn \"'20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\" tests/LearningClass/ (adjust path as needed to cover all six suites).",
+        "Step 2: Also search for double-quoted variants: grep -rn \"\\\"20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\\"\" tests/LearningClass/",
+        "Step 3: Review any matches returned. For each match, determine whether the date is a past/invalid date belonging to createLearningClassRequest (acceptable) or a future date in an in-scope suite (not acceptable).",
+        "Step 4: Confirm that zero future date literals appear in the six in-scope suite files: cancelLearningClassRequest, adjustLearningClassSeats, removeUsersFromClass, bookLearningClass, updateLearningClassRequest, registerUsersForClass.",
+        "Step 5: Confirm that createLearningClassRequest still contains its expected fixed date literals (past/invalid dates)."
+      ],
+      "expected_result": "grep returns no future calendar date literals in any of the six in-scope suite files. createLearningClassRequest still contains its original fixed past/invalid date literals. Validates AC5 and cross-checks AC4.",
+      "priority": "High",
+      "category": "Functional"
+    },
+    {
+      "title": "Verify the full in-scope test suite run passes on two different calendar days (repeatability check)",
+      "objective": "Validate AC3 — that the in-scope suites are not tied to a specific calendar window by running them on two separate days and confirming consistent pass results",
+      "preconditions": [
+        "Bruno CLI installed and configured with the 'dev' environment",
+        "All six in-scope suites have been updated with dynamic date logic",
+        "Ability to execute the suites on Day 1 and again on Day 2 (at least 1 calendar day apart)",
+        "A valid accessToken and BaseUrl are available on both days"
+      ],
+      "steps": [
+        "Step 1 (Day 1): Record today's date. Run all six in-scope suites: bru run --env dev tests/LearningClass/ (or run each individually). Record the pass/fail result and the computed classStartDate / classEndDate values from the output.",
+        "Step 2 (Day 2 — at least 1 day later): Record today's date. Run the same six suites again with the same command.",
+        "Step 3: Compare the classStartDate and classEndDate values from Day 1 and Day 2. Confirm they differ by exactly the number of calendar days between the two runs (i.e. the dates shifted forward).",
+        "Step 4: Confirm all six suites pass on Day 2 with the same exit code 0 as Day 1.",
+        "Step 5: Confirm no test assertion hardcodes a specific expected date value that would fail on Day 2."
+      ],
+      "expected_result": "1) All six suites pass on both Day 1 and Day 2. 2) The computed start/end dates shift forward by the number of days between runs, confirming runtime calculation. 3) No suite fails due to a date-window dependency. Validates AC3.",
+      "priority": "High",
+      "category": "Edge Case"
+    },
+    {
+      "title": "Verify dynamic date offsets provide sufficient margin beyond cancellation and seat-reduction cut-off windows",
+      "objective": "Validate AC2 — that the chosen future offset (start ≥ today + 30, end ≥ today + 60) comfortably exceeds the business-rule cut-off windows so that cancellation and seat-reduction actions are permitted",
+      "preconditions": [
+        "The exact cancellation cut-off window (number of days before class start) is known from business rules",
+        "The exact seat-reduction cut-off window is known from business rules",
+        "All in-scope suites have been updated with dynamic date logic",
+        "Bruno CLI installed and configured"
+      ],
+      "steps": [
+        "Step 1: Obtain the confirmed cancellation cut-off value (e.g. X days before class start) and seat-reduction cut-off value (e.g. Y days before class start) from the business rules documentation or team confirmation.",
+        "Step 2: Open each in-scope suite YAML file and note the configured start date offset (e.g. today + 30).",
+        "Step 3: Calculate: (configured offset) minus (cut-off window in days). Confirm the result is positive and represents a comfortable margin (e.g. if cut-off is 7 days and offset is 30 days, margin = 23 days).",
+        "Step 4: Run the cancelLearningClassRequest suite: bru run --env dev <path>. Confirm the cancellation request is accepted (HTTP 200 or expected success response) — not rejected due to cut-off.",

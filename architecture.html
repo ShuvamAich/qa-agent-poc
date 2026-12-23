@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Agent — System Architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    padding: 32px;
+    min-height: 100vh;
+  }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #f8fafc;
+    letter-spacing: 0.5px;
+    margin-bottom: 28px;
+    text-align: center;
+  }
+
+  .diagram {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+
+  /* ── Entry points ── */
+  .entry-row {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+  }
+
+  .entry-box {
+    background: #1e293b;
+    border: 1.5px solid #334155;
+    border-radius: 8px;
+    padding: 10px 20px;
+    text-align: center;
+    min-width: 160px;
+  }
+  .entry-box .label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+  .entry-box .name  { font-size: 13px; font-weight: 600; color: #93c5fd; font-family: monospace; }
+  .entry-box .desc  { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+
+  /* ── Arrows ── */
+  .arrow-down {
+    width: 2px;
+    height: 32px;
+    background: linear-gradient(to bottom, #334155, #475569);
+    position: relative;
+    margin: 0 auto;
+  }
+  .arrow-down::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid #475569;
+  }
+
+  /* ── Orchestrator container ── */
+  .orchestrator {
+    border: 1.5px solid #3b4f6e;
+    border-radius: 12px;
+    padding: 20px;
+    background: #0d1826;
+    width: 100%;
+    position: relative;
+  }
+  .orchestrator-label {
+    position: absolute;
+    top: -11px;
+    left: 20px;
+    background: #1e3a5f;
+    color: #60a5fa;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    padding: 2px 10px;
+    border-radius: 4px;
+    border: 1px solid #3b82f6;
+  }
+
+  /* ── Agent row (agent + side connectors) ── */
+  .agent-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .agent-box {
+    flex: 0 0 220px;
+    border-radius: 8px;
+    padding: 12px 16px;
+    border: 1.5px solid;
+  }
+  .agent-box .agent-num  { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .agent-box .agent-name { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .agent-box .agent-file { font-size: 10px; font-family: monospace; opacity: 0.65; margin-bottom: 6px; }
+  .agent-box .agent-io   { font-size: 10px; color: #94a3b8; }
+  .agent-box .agent-io span { color: #64748b; }
+
+  .agent-1 { background: #0f2340; border-color: #2563eb; }
+  .agent-1 .agent-num  { color: #3b82f6; }
+  .agent-1 .agent-name { color: #93c5fd; }
+
+  .agent-2 { background: #0f2920; border-color: #16a34a; }
+  .agent-2 .agent-num  { color: #22c55e; }
+  .agent-2 .agent-name { color: #86efac; }
+
+  .agent-3 { background: #2a1a0f; border-color: #d97706; }
+  .agent-3 .agent-num  { color: #f59e0b; }
+  .agent-3 .agent-name { color: #fcd34d; }
+
+  /* ── Connector pills on the right ── */
+  .connectors {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+  }
+  .conn-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .conn-pill .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .conn-pill .dir { font-size: 9px; opacity: 0.7; margin-left: auto; }
+
+  .pill-llm    { background: #1a1040; border-color: #7c3aed; color: #c4b5fd; }
+  .pill-llm    .dot { background: #7c3aed; }
+  .pill-jira   { background: #0a1f35; border-color: #0ea5e9; color: #7dd3fc; }
+  .pill-jira   .dot { background: #0ea5e9; }
+  .pill-mem    { background: #161030; border-color: #8b5cf6; color: #c4b5fd; }
+  .pill-mem    .dot { background: #8b5cf6; }
+  .pill-github { background: #1a1a1a; border-color: #6b7280; color: #d1d5db; }
+  .pill-github .dot { background: #9ca3af; }
+  .pill-cache  { background: #1a2a1a; border-color: #4ade80; color: #86efac; }
+  .pill-cache  .dot { background: #4ade80; }
+
+  /* ── Router ── */
+  .router-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+  }
+  .router-spacer { flex: 0 0 220px; display: flex; justify-content: center; }
+  .router-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e1a30;
+    border: 1.5px solid #6d28d9;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 11px;
+    color: #c4b5fd;
+  }
+  .router-box .diamond {
+    width: 12px; height: 12px;
+    background: #7c3aed;
+    transform: rotate(45deg);
+    flex-shrink: 0;
+  }
+  .router-labels {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .router-labels span { font-size: 10px; color: #a78bfa; }
+  .router-labels small { font-size: 9px; color: #64748b; }
+
+  /* ── Branch lines ── */
+  .branch-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 0;
+    position: relative;
+  }
+  .branch-left { flex: 0 0 110px; display: flex; flex-direction: column; align-items: center; }
+  .branch-right { flex: 0 0 110px; display: flex; flex-direction: column; align-items: center; }
+  .branch-center { flex: 0 0 220px; }
+
+  .branch-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+  }
+  .branch-label.code  { background: #14532d; color: #4ade80; border: 1px solid #16a34a; }
+  .branch-label.behav { background: #1e3a5f; color: #60a5fa; border: 1px solid #2563eb; }
+
+  .branch-line-h {
+    height: 2px;
+    background: #334155;
+    width: 100%;
+  }
+  .branch-line-v {
+    width: 2px;
+    background: #334155;
+  }
+
+  /* ── Merge arrow ── */
+  .merge-row {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding: 6px 0;
+  }
+
+  /* ── State bus ── */
+  .state-bus {
+    background: #0f1a2e;
+    border: 1.5px dashed #334155;
+    border-radius: 8px;
+    padding: 10px 16px;
+    width: 100%;
+    margin: 12px 0;
+  }
+  .state-bus .bus-title { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .state-bus .fields { display: flex; flex-wrap: wrap; gap: 5px; }
+  .state-bus .field {
+    font-size: 10px;
+    font-family: monospace;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
+  }
+  .state-bus .field.set-by-1 { color: #93c5fd; border-color: #2563eb; }
+  .state-bus .field.set-by-2 { color: #86efac; border-color: #16a34a; }
+  .state-bus .field.set-by-3 { color: #fcd34d; border-color: #d97706; }
+
+  /* ── Infrastructure row ── */
+  .infra-section {
+    width: 100%;
+    margin-top: 28px;
+  }
+  .infra-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #64748b;
+    margin-bottom: 12px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .infra-title::before, .infra-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #1e293b;
+  }
+  .infra-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .infra-card {
+    background: #1e293b;
+    border: 1.5px solid #334155;
+    border-radius: 8px;
+    padding: 12px 14px;
+    min-width: 160px;
+    flex: 1;
+    max-width: 200px;
+  }
+  .infra-card .ic-icon  { font-size: 18px; margin-bottom: 6px; }
+  .infra-card .ic-name  { font-size: 12px; font-weight: 600; color: #e2e8f0; margin-bottom: 3px; }
+  .infra-card .ic-url   { font-size: 10px; font-family: monospace; color: #64748b; word-break: break-all; margin-bottom: 5px; }
+  .infra-card .ic-detail{ font-size: 10px; color: #94a3b8; }
+  .infra-card .ic-tag   { display: inline-block; font-size: 9px; padding: 1px 6px; border-radius: 3px; margin-top: 5px; }
+
+  .ic-llm    { border-color: #7c3aed; }
+  .ic-llm    .ic-name { color: #c4b5fd; }
+  .ic-llm    .ic-tag  { background: #1a1040; color: #a78bfa; border: 1px solid #7c3aed; }
+
+  .ic-jira   { border-color: #0ea5e9; }
+  .ic-jira   .ic-name { color: #7dd3fc; }
+  .ic-jira   .ic-tag  { background: #0a1f35; color: #38bdf8; border: 1px solid #0ea5e9; }
+
+  .ic-github { border-color: #6b7280; }
+  .ic-github .ic-name { color: #d1d5db; }
+  .ic-github .ic-tag  { background: #1a1a1a; color: #9ca3af; border: 1px solid #6b7280; }
+
+  .ic-chroma { border-color: #8b5cf6; }
+  .ic-chroma .ic-name { color: #c4b5fd; }
+  .ic-chroma .ic-tag  { background: #161030; color: #a78bfa; border: 1px solid #8b5cf6; }
+
+  .ic-cache  { border-color: #4ade80; }
+  .ic-cache  .ic-name { color: #86efac; }
+  .ic-cache  .ic-tag  { background: #0a1a0a; color: #4ade80; border: 1px solid #4ade80; }
+
+  /* ── Misc ── */
+  .center-line {
+    width: 2px;
+    background: linear-gradient(to bottom, #334155, #475569);
+    position: relative;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+  }
+  .center-arrow-row {
+    display: flex;
+    justify-content: center;
+  }
+  .v-connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0 0 110px; /* align with agent box center */
+  }
+
+  .skip-label {
+    font-size: 9px;
+    color: #60a5fa;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 2px 0;
+  }
+</style>
+</head>
+<body>
+
+<h1>QA Agent — Agentic Flow Architecture</h1>
+
+<div class="diagram">
+
+  <!-- Entry Points -->
+  <div class="entry-row">
+    <div class="entry-box">
+      <div class="label">Manual trigger</div>
+      <div class="name">scripts/run.py</div>
+      <div class="desc">Single issue key</div>
+    </div>
+    <div class="entry-box">
+      <div class="label">Auto trigger</div>
+      <div class="name">scripts/poll.py</div>
+      <div class="desc">JQL poller → sprint stories</div>
+    </div>
+  </div>
+
+  <!-- Arrow down -->
+  <div style="height:32px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end;">
+    <div style="width:2px; flex:1; background:#334155;"></div>
+    <div style="width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent; border-top:7px solid #475569;"></div>
+  </div>
+
+  <!-- LangGraph Orchestrator -->
+  <div class="orchestrator">
+    <div class="orchestrator-label">LangGraph Orchestrator</div>
+
+    <!-- Agent 1 -->
+    <div class="agent-row">
+      <div class="agent-box agent-1">
+        <div class="agent-num">Agent 1</div>
+        <div class="agent-name">Requirement Analyst</div>
+        <div class="agent-file">agents/requirement_analyst.py</div>
+        <div class="agent-io">
+          <span>Out:</span> structured_requirements, acceptance_criteria, classification
+        </div>
+      </div>
+      <div style="font-size:18px; color:#334155; flex-shrink:0;">→</div>
+      <div class="connectors">
+        <div class="conn-pill pill-jira">
+          <div class="dot"></div>
+          Jira MCP / cache/<i>ISSUE</i>.json
+          <div class="dir">fetch</div>
+        </div>
+        <div class="conn-pill pill-mem">
+          <div class="dot"></div>
+          ChromaDB: domain_glossary
+          <div class="dir">query</div>
+        </div>
+        <div class="conn-pill pill-mem">
+          <div class="dot"></div>
+          ChromaDB: architecture
+          <div class="dir">query</div>
+        </div>
+        <div class="conn-pill pill-llm">
+          <div class="dot"></div>
+          Claude via Hyperspace
+          <div class="dir">classify + parse</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Router -->
+    <div style="display:flex; padding:10px 0 6px;">
+      <div style="flex:0 0 220px; display:flex; justify-content:center;">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:0;">
+          <div style="width:2px; height:16px; background:#334155;"></div>
+          <div class="router-box">
+            <div class="diamond"></div>
+            <div class="router-labels">
+              <span>Router</span>
+              <small>orchestrator/router.py</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Branch lines -->
+    <div style="display:flex; align-items:flex-start; justify-content:flex-start;">
+
+      <!-- Left branch: code_dependent -->
+      <div style="flex:0 0 110px; display:flex; flex-direction:column; align-items:center;">
+        <div style="display:flex; align-items:center; width:100%; justify-content:flex-end;">
+          <div style="flex:1; height:2px; background:#334155; margin-top:1px;"></div>
+        </div>
+        <div style="width:2px; height:16px; background:#334155;"></div>
+        <div class="branch-label code">code_dependent</div>
+        <div style="width:2px; height:10px; background:#334155;"></div>
+      </div>
+
+      <!-- Center: spacer (agent box width) -->
+      <div style="flex:0 0 0;"></div>
+
+      <!-- Right branch: behavior_only -->
+      <div style="flex:0 0 110px; display:flex; flex-direction:column; align-items:center;">
+        <div style="display:flex; align-items:center; width:100%; justify-content:flex-start;">
+          <div style="flex:1; height:2px; background:#334155; margin-top:1px;"></div>
+        </div>
+        <div style="width:2px; height:16px; background:#334155;"></div>
+        <div class="branch-label behav">behavior_only</div>
+        <div class="skip-label">↓ skip Agent 2</div>
+        <div style="width:2px; height:10px; background:#334155;"></div>
+      </div>
+    </div>
+
+    <!-- Agent 2 row (only on code_dependent path) -->
+    <div class="agent-row" style="align-items:flex-start;">
+      <div style="display:flex; flex-direction:column; align-items:center; flex:0 0 220px;">
+        <div class="agent-box agent-2" style="width:100%;">
+          <div class="agent-num">Agent 2 &nbsp;(conditional)</div>
+          <div class="agent-name">Codebase Analyst</div>
+          <div class="agent-file">agents/codebase_analyst.py</div>
+          <div class="agent-io">
+            <span>Out:</span> relevant_files, code_context
+          </div>
+        </div>
+        <div style="width:2px; height:16px; background:#334155;"></div>
+      </div>
+      <div style="font-size:18px; color:#334155; flex-shrink:0; margin-top:14px;">→</div>
+      <div class="connectors" style="margin-top:8px;">
+        <div class="conn-pill pill-github">
+          <div class="dot"></div>
+          GitHub: search_code + get_file
+          <div class="dir">fetch</div>
+        </div>
+        <div class="conn-pill pill-mem">
+          <div class="dot"></div>
+          ChromaDB: architecture
+          <div class="dir">query</div>
+        </div>
+        <div class="conn-pill pill-llm">
+          <div class="dot"></div>
+          Claude via Hyperspace
+          <div class="dir">summarise code</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Merge indicator -->
+    <div style="display:flex; padding:0 0 8px; gap:0;">
+      <div style="flex:0 0 110px; display:flex; justify-content:flex-end; align-items:flex-end;">
+        <div style="height:2px; width:50%; background:#334155;"></div>
+      </div>
+      <div style="flex:0 0 220px; display:flex; flex-direction:column; align-items:center;">
+        <div style="width:2px; height:0px; background:#334155;"></div>
+      </div>
+      <div style="flex:0 0 110px; display:flex; justify-content:flex-start; align-items:flex-end;">
+        <div style="height:2px; width:50%; background:#334155;"></div>
+      </div>
+    </div>
+
+    <!-- Arrow into Agent 3 -->
+    <div style="display:flex; flex-direction:column; align-items:flex-start; padding-left:110px;">
+      <div style="width:2px; height:16px; background:#334155;"></div>
+    </div>
+
+    <!-- Agent 3 -->
+    <div class="agent-row">
+      <div class="agent-box agent-3">
+        <div class="agent-num">Agent 3</div>
+        <div class="agent-name">Test Case Generator</div>
+        <div class="agent-file">agents/test_case_generator.py</div>
+        <div class="agent-io">
+          <span>Out:</span> test_cases[ ] → Jira comment
+        </div>
+      </div>
+      <div style="font-size:18px; color:#334155; flex-shrink:0;">→</div>
+      <div class="connectors">
+        <div class="conn-pill pill-mem">
+          <div class="dot"></div>
+          ChromaDB: test_patterns
+          <div class="dir">query</div>
+        </div>
+        <div class="conn-pill pill-llm">
+          <div class="dot"></div>
+          Claude via Hyperspace
+          <div class="dir">generate TCs</div>
+        </div>
+        <div class="conn-pill pill-jira">
+          <div class="dot"></div>
+          Jira MCP: add_comment
+          <div class="dir">post (if enabled)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- State bus -->
+    <div class="state-bus" style="margin-top:20px;">
+      <div class="bus-title">Shared AgentState (LangGraph TypedDict) — flows through all nodes</div>
+      <div class="fields">
+        <div class="field">issue_key</div>
+        <div class="field set-by-1">raw_story</div>
+        <div class="field set-by-1">structured_requirements</div>
+        <div class="field set-by-1">acceptance_criteria</div>
+        <div class="field set-by-1">classification</div>
+        <div class="field set-by-2">relevant_files</div>
+        <div class="field set-by-2">code_context</div>
+        <div class="field set-by-3">test_cases[ ]</div>
+        <div class="field set-by-3">jira_comment_posted</div>
+        <div class="field">errors[ ]</div>
+      </div>
+      <div style="margin-top:7px; display:flex; gap:12px; font-size:9px; color:#64748b;">
+        <span style="color:#93c5fd;">■</span> set by Agent 1
+        <span style="color:#86efac;">■</span> set by Agent 2
+        <span style="color:#fcd34d;">■</span> set by Agent 3
+      </div>
+    </div>
+
+  </div><!-- /orchestrator -->
+
+  <!-- Infrastructure -->
+  <div class="infra-section">
+    <div class="infra-title">Infrastructure &amp; External Services</div>
+    <div class="infra-row">
+
+      <div class="infra-card ic-llm">
+        <div class="ic-icon">🤖</div>
+        <div class="ic-name">SAP Hyperspace LLM Proxy</div>
+        <div class="ic-url">localhost:6655/anthropic/v1</div>
+        <div class="ic-detail">Routes to Claude Sonnet via LangChain ChatAnthropic</div>
+        <div class="ic-tag">llm.py</div>
+      </div>
+
+      <div class="infra-card ic-jira">
+        <div class="ic-icon">📋</div>
+        <div class="ic-name">Jira MCP Server</div>
+        <div class="ic-url">mcp.jira.tools.sap/mcp</div>
+        <div class="ic-detail">Streamable HTTP transport. Avoids direct REST rate limits.</div>
+        <div class="ic-tag">tools/jira_tools.py</div>
+      </div>
+
+      <div class="infra-card ic-github">
+        <div class="ic-icon">🐙</div>
+        <div class="ic-name">GitHub Enterprise</div>
+        <div class="ic-url">learning-experience/cdc-api-testing</div>
+        <div class="ic-detail">Code search + file fetch via PyGitHub</div>
+        <div class="ic-tag">tools/github_tools.py</div>
+      </div>
+
+      <div class="infra-card ic-chroma">
+        <div class="ic-icon">🧠</div>
+        <div class="ic-name">ChromaDB (local)</div>
+        <div class="ic-url">chromadb_store/</div>
+        <div class="ic-detail">3 collections · BAAI/bge-small-en-v1.5 embeddings</div>
+        <div class="ic-tag">domain_glossary · architecture · test_patterns</div>
+      </div>
+
+      <div class="infra-card ic-cache">
+        <div class="ic-icon">💾</div>
+        <div class="ic-name">Issue Cache</div>
+        <div class="ic-url">cache/&lt;ISSUE_KEY&gt;.json</div>
+        <div class="ic-detail">Jira fetch fallback for offline / repeated runs</div>
+        <div class="ic-tag">tools/jira_tools.py</div>
+      </div>
+
+    </div>
+  </div><!-- /infra-section -->
+
+</div><!-- /diagram -->
+
+</body>
+</html>
